@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Three.js + Rapier Game Maker</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@dimforge/rapier3d-compat":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/+esm"}}</script>
+</head>
+<body>
+<div id="app">
+<header><b>3D GAME MAKER</b><span id="status">EDITOR</span><div class="head-actions"><button id="playBtn">▶ Play</button><button id="stopBtn">■ Stop</button></div></header>
+<aside id="left">
+<h3>OBJECTS</h3><div class="section-title">BASIC</div><div class="palette">
+<button class="object-btn" data-kind="block"><span class="preview block-preview"></span>Block</button>
+<button class="object-btn" data-kind="wedge"><span class="preview wedge-preview"></span>Wedge</button>
+</div>
+<div class="section-title">CHARACTERS</div><div class="palette">
+<button class="object-btn" data-kind="guy"><span class="preview char-preview" data-look="guy">👤</span>Guy</button>
+<button class="object-btn" data-kind="male2"><span class="preview char-preview alt" data-look="male2">👤</span>Male 2</button>
+</div>
+<h3>SCENE</h3><div id="objectList"></div>
+</aside>
+<main><div id="viewport"><div id="hint">Select an object • drag to move • use the gizmo to rotate / resize</div>
+<div id="mobileControls"><div id="stick"><div id="stickKnob"></div></div><div class="mobile-buttons"><button id="jumpBtn">JUMP</button><button id="attackBtn">ATTACK</button></div></div>
+<div id="loseScreen"><div><h1>You Lose!</h1><button id="retryBtn">Retry?</button></div></div>
+</div></main>
+<aside id="right"><h3>PROPERTIES</h3><div id="emptyProps">Select an object to edit its properties.</div><div id="props" hidden>
+<label>Name<input id="pName"></label>
+<div id="basicProps"><label>Color<input type="color" id="pColor" value="#6b8cff"></label></div>
+<div id="charProps" hidden>
+<label>Team<select id="pTeam"><option value="blue">Blue</option><option value="red">Red</option><option value="green">Green</option><option value="yellow">Yellow</option></select></label>
+<label>Mode<select id="pMode"><option value="npc">NPC</option><option value="player">Play as a player</option></select></label>
+<label>Behavior<select id="pBehavior"><option value="wander">Wanders around the map</option><option value="follow">Follows the player</option><option value="chase">Chases other teams</option></select></label>
+<label>Health <input id="pHealth" type="number" min="1" max="100" value="100"></label>
+<label>Walk speed <input id="pSpeed" type="number" min="0.5" max="8" step=".5" value="2.5"></label>
+</div>
+<div class="section-title">TRANSFORM</div>
+<label>Position X <input id="pX" type="number" step=".1"></label><label>Position Y <input id="pY" type="number" step=".1"></label><label>Position Z <input id="pZ" type="number" step=".1"></label>
+<label>Rotate Y° <input id="pRot" type="number" step="5"></label>
+<label>Scale <input id="pScale" type="number" min=".2" max="5" step=".1"></label>
+<button id="deleteBtn" class="danger">Delete object</button>
+</div></aside>
+<footer><span>WASD move · Space jump · Y attack</span><span>Three.js + Rapier physics</span></footer>
+</div>
+<script type="module" src="./script.js"></script>
+</body></html>
