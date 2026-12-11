@@ -4,7 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-const viewport=document.querySelector('#viewport'), status=document.querySelector('#status');
+const viewport=document.querySelector('#game'), status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa8bb);
 scene.fog=new THREE.Fog(0x9aa8bb,35,100);
 const camera=new THREE.PerspectiveCamera(55,1,.1,300);camera.position.set(10,9,13);
@@ -19,15 +19,25 @@ const teamColors={blue:0x4d83ff,red:0xf04c58,green:0x46c77a,yellow:0xf0c84c};
 const $=s=>document.querySelector(s);
 function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(viewport);resize();
-await RAPIER.init();world=new RAPIER.World({x:0,y:-9.81,z:0});rapierReady=true;
-for(const [k,url] of Object.entries({guy:'./assets/guy.glb',male2:'./assets/male2.glb'})){try{models[k]=await loader.loadAsync(url)}catch(e){console.warn('Could not load',url,e)}}
+try{await RAPIER.init();}catch(err){console.error('Rapier initialization failed',err);$('#hint').textContent='Rapier failed to initialize. Check internet access and reload.';throw err;}world=new RAPIER.World({x:0,y:-9.81,z:0});world.createCollider(RAPIER.ColliderDesc.cuboid(50,.1,50).setTranslation(0,-.1,0));rapierReady=true;
+for(const [k,url] of Object.entries({guy:'./assets/guy.glb',male2:'./assets/male2.glb',building:'./assets/building.glb'})){try{models[k]=await loader.loadAsync(url)}catch(e){console.warn('Could not load',url,e)}}
+
+function renderModelPreview(kind,canvasId){
+ const gltf=models[kind],canvas=document.getElementById(canvasId);if(!gltf||!canvas)return;
+ const mini=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});mini.setPixelRatio(1);mini.setSize(canvas.width,canvas.height,false);
+ const sc=new THREE.Scene();sc.background=new THREE.Color(0x202a40);sc.add(new THREE.HemisphereLight(0xffffff,0x667080,2));
+ const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(3,5,4);sc.add(light);
+ const model=gltf.scene.clone(true);const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());model.position.sub(center);sc.add(model);
+ const cam=new THREE.PerspectiveCamera(35,canvas.width/canvas.height,.01,100);const max=Math.max(size.x,size.y,size.z,1);cam.position.set(max*1.8,max*1.2,max*2.1);cam.lookAt(0,0,0);mini.render(sc,cam);
+}
+for(const [kind,id] of [['guy','preview-guy'],['male2','preview-male2'],['building','preview-building']])renderModelPreview(kind,id);
 function makeBlock(kind){let geo=kind==='wedge'?new THREE.BufferGeometry():new THREE.BoxGeometry(1,1,1);if(kind==='wedge'){const v=[-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5,-.5,1,-.5,.5,1,-.5];geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex([0,2,1,0,3,2,0,1,5,0,5,4,1,2,5,2,3,4,2,4,5,3,0,4]);geo.computeVertexNormals()}const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x6b8cff}));mesh.castShadow=true;mesh.receiveShadow=true;return mesh}
 function tintModel(root,color){root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=o.material.clone();o.material.color?.set(color)}}})}
-function add(kind){let root;if(kind==='block'||kind==='wedge')root=makeBlock(kind);else if(models[kind]){root=models[kind].scene.clone(true);tintModel(root,teamColors.blue);root.scale.setScalar(.9);root.position.y=0}else{root=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.8,4,8),new THREE.MeshStandardMaterial({color:teamColors.blue}));body.position.y=1;root.add(body)}
+function add(kind){let root;if(kind==='block'||kind==='wedge')root=makeBlock(kind);else if(models[kind]){root=models[kind].scene.clone(true);if(kind!=='building')tintModel(root,teamColors.blue);const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());const target=kind==='building'?5:2.1;const fit=target/Math.max(size.x,size.y,size.z,0.001);root.position.x-=center.x;root.position.z-=center.z;root.position.y-=box.min.y;root.scale.setScalar(fit)}else{root=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.8,4,8),new THREE.MeshStandardMaterial({color:teamColors.blue}));body.position.y=1;root.add(body)}
 root.position.set((Math.random()-.5)*5,kind==='block'||kind==='wedge'?.5:0,(Math.random()-.5)*5);scene.add(root);
-const o={id:crypto.randomUUID(),kind,name:kind==='male2'?'Male 2':kind[0].toUpperCase()+kind.slice(1),root,team:'blue',mode:'npc',behavior:'wander',health:100,speed:2.5,dead:false,ragdoll:null,walkT:Math.random()*6,baseColor:kind==='block'||kind==='wedge'?0x6b8cff:teamColors.blue};objects.push(o);refreshList();select(o);return o}
+const o={id:crypto.randomUUID(),kind,name:kind==='male2'?'Male 2':kind==='building'?'Building':kind[0].toUpperCase()+kind.slice(1),root,team:'blue',mode:'npc',behavior:'wander',health:100,speed:2.5,dead:false,ragdoll:null,walkT:Math.random()*6,baseColor:kind==='block'||kind==='wedge'?0x6b8cff:teamColors.blue};objects.push(o);refreshList();select(o);return o}
 function refreshList(){const box=$('#objectList');box.innerHTML='';objects.forEach(o=>{const b=document.createElement('button');b.className='list-item';b.textContent=(o.mode==='player'?'★ ':'')+o.name;b.onclick=()=>select(o);box.appendChild(b)})}
-const gizmo=new TransformControls(camera,renderer.domElement);gizmo.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);gizmo.addEventListener('objectChange',()=>syncInputs());scene.add(gizmo);
+const gizmo=new TransformControls(camera,renderer.domElement);gizmo.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);gizmo.addEventListener('objectChange',()=>syncInputs());scene.add(gizmo.getHelper());
 function select(o){selected=o;gizmo.detach();if(o){gizmo.attach(o.root);$('#emptyProps').hidden=true;$('#props').hidden=false;$('#pName').value=o.name;$('#basicProps').hidden=!['block','wedge'].includes(o.kind);$('#charProps').hidden=!['guy','male2'].includes(o.kind);$('#pColor').value='#'+o.baseColor.toString(16).padStart(6,'0');$('#pTeam').value=o.team;$('#pMode').value=o.mode;$('#pBehavior').value=o.behavior;$('#pHealth').value=o.health;$('#pSpeed').value=o.speed;syncInputs()}else{$('#emptyProps').hidden=false;$('#props').hidden=true}}
 function syncInputs(){if(!selected)return;const p=selected.root.position;$('#pX').value=p.x.toFixed(2);$('#pY').value=p.y.toFixed(2);$('#pZ').value=p.z.toFixed(2);$('#pRot').value=THREE.MathUtils.radToDeg(selected.root.rotation.y).toFixed(0);$('#pScale').value=selected.root.scale.x.toFixed(2)}
 function applyTeam(o){o.team=$('#pTeam').value;const c=teamColors[o.team];o.root.traverse(n=>{if(n.isMesh&&n.material?.color){n.material=n.material.clone();n.material.color.set(c)}});o.baseColor=c}
@@ -36,9 +46,10 @@ $('#pTeam').onchange=()=>selected&&applyTeam(selected);$('#pMode').onchange=()=>
 $('#pBehavior').onchange=()=>selected&&(selected.behavior=$('#pBehavior').value);$('#pHealth').onchange=()=>selected&&(selected.health=Math.max(1,Math.min(100,+$('#pHealth').value||100)));$('#pSpeed').onchange=()=>selected&&(selected.speed=Math.max(.5,Math.min(8,+$('#pSpeed').value||2.5)));
 for(const id of ['pX','pY','pZ','pRot','pScale'])$('#'+id).onchange=()=>{if(!selected)return;const o=selected,p=o.root.position;if(id==='pX')p.x=+$('#pX').value;if(id==='pY')p.y=+$('#pY').value;if(id==='pZ')p.z=+$('#pZ').value;if(id==='pRot')o.root.rotation.y=THREE.MathUtils.degToRad(+$('#pRot').value);if(id==='pScale')o.root.scale.setScalar(Math.max(.2,+$('#pScale').value));syncInputs()};
 $('#deleteBtn').onclick=()=>{if(!selected)return;scene.remove(selected.root);objects=objects.filter(o=>o!==selected);if(player===selected)player=null;select(null);refreshList()};
+$('#moveTool').onclick=()=>gizmo.setMode('translate');$('#rotateTool').onclick=()=>gizmo.setMode('rotate');$('#scaleTool').onclick=()=>gizmo.setMode('scale');
 document.querySelectorAll('.object-btn').forEach(b=>b.onclick=()=>add(b.dataset.kind));
 renderer.domElement.addEventListener('pointerdown',e=>{if(playing||gizmo.axis)return;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),ray=new THREE.Raycaster();ray.setFromCamera(m,camera);const hits=ray.intersectObjects(objects.map(o=>o.root),true);if(hits.length){let obj=hits[0].object;let o=objects.find(x=>{let n=obj;while(n){if(n===x.root)return true;n=n.parent}return false});if(o)select(o)}});
-gizmo.addEventListener('mouseDown',()=>{gizmo.setMode('translate')});
+
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown'].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='r'&&!playing)gizmo.setMode('rotate');if(e.key.toLowerCase()==='t'&&!playing)gizmo.setMode('translate');if(e.key.toLowerCase()==='s'&&!playing&&e.shiftKey)gizmo.setMode('scale');if(e.key.toLowerCase()==='y'&&playing)attack()});
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const stick=$('#stick'),knob=$('#stickKnob');let stickId=null;
@@ -46,7 +57,7 @@ stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCap
 function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),s=Math.min(1,48/(len||1));joystick={x:dx*s/48,z:dy*s/48};knob.style.transform=`translate(${dx*s}px,${dy*s}px)`}
 $('#jumpBtn').onclick=()=>jump();$('#attackBtn').onclick=()=>attack();
 function jump(){if(!playing||!playerBody)return;const v=playerBody.linvel();if(Math.abs(v.y)<.15)playerBody.applyImpulse({x:0,y:5.5,z:0},true)}
-function attack(){if(!playing||attackCooldown>0||!player)return;attackCooldown=.55;for(const o of objects){if(o!==player&&o.kind!=='block'&&o.kind!=='wedge'&&!o.dead&&o.root.position.distanceTo(player.root.position)<2.1){o.health=Math.max(0,o.health-25);if(o.health===0)kill(o)}}}
+function attack(){if(!playing||attackCooldown>0||!player)return;attackCooldown=.55;for(const o of objects){if(o!==player&&o.kind!=='block'&&o.kind!=='wedge'&&o.kind!=='building'&&!o.dead&&o.root.position.distanceTo(player.root.position)<2.1){o.health=Math.max(0,o.health-25);if(o.health===0)kill(o)}}}
 function makePlayerBody(o){if(o.body)world.removeRigidBody(o.body);o.body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.root.position.x,Math.max(.9,o.root.position.y+1),o.root.position.z).lockRotations());o.collider=world.createCollider(RAPIER.ColliderDesc.capsule(.48,.34).setFriction(.8),o.body);if(o===player)playerBody=o.body}
 function kill(o){if(o.dead)return;o.dead=true;if(o.body){world.removeRigidBody(o.body);o.body=null}createBoneRagdoll(o);if(o===player){playing=false;$('#loseScreen').classList.add('show');status.textContent='DEFEAT'}}
 function createBoneRagdoll(o){

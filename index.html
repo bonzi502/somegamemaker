@@ -15,12 +15,13 @@
 <button class="object-btn" data-kind="wedge"><span class="preview wedge-preview"></span>Wedge</button>
 </div>
 <div class="section-title">CHARACTERS</div><div class="palette">
-<button class="object-btn" data-kind="guy"><span class="preview char-preview" data-look="guy">👤</span>Guy</button>
-<button class="object-btn" data-kind="male2"><span class="preview char-preview alt" data-look="male2">👤</span>Male 2</button>
+<button class="object-btn" data-kind="guy"><canvas class="preview model-preview" id="preview-guy" width="120" height="90"></canvas>Guy</button>
+<button class="object-btn" data-kind="male2"><canvas class="preview model-preview" id="preview-male2" width="120" height="90"></canvas>Male 2</button>
 </div>
-<h3>SCENE</h3><div id="objectList"></div>
+<div class="section-title">BUILDINGS</div><div class="palette"><button class="object-btn" data-kind="building"><canvas class="preview model-preview" id="preview-building" width="120" height="90"></canvas>Building</button></div>
+<h3>TRANSFORM TOOL</h3><div class="tool-row"><button id="moveTool">Move</button><button id="rotateTool">Rotate</button><button id="scaleTool">Scale</button></div><h3>SCENE</h3><div id="objectList"></div>
 </aside>
-<main><div id="viewport"><div id="hint">Select an object • drag to move • use the gizmo to rotate / resize</div>
+<main><div id="game"><div id="hint">Select an object • drag to move • use the gizmo to rotate / resize</div>
 <div id="mobileControls"><div id="stick"><div id="stickKnob"></div></div><div class="mobile-buttons"><button id="jumpBtn">JUMP</button><button id="attackBtn">ATTACK</button></div></div>
 <div id="loseScreen"><div><h1>You Lose!</h1><button id="retryBtn">Retry?</button></div></div>
 </div></main>

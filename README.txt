@@ -1,15 +1,9 @@
 Three.js + Rapier Game Maker
 
-Run from a local static web server (ES modules and GLB assets require HTTP, not file://).
-For example, use VS Code Live Server or any static hosting service. No npm install is required.
-
-Controls:
-- Editor: click an object, T translate, R rotate, Shift+S scale; gizmo handles can also be dragged.
-- Play: WASD, Space jump, Y attack. Mobile uses joystick + Jump + Attack.
-- NPC behavior: wander, follow player, chase other teams.
-
-Assets:
-- assets/guy.glb and assets/male2.glb are the supplied character models.
-- assets/walk-reference.gif is the supplied walking reference. The models contain a rig but no embedded animation clip, so the project procedurally animates the leg and arm bones to approximate the walking cycle.
-
-Ragdoll note: on zero health, the character is replaced by an articulated set of Rapier capsule rigid bodies connected by spherical joints (bone-segment physics). This is a physical ragdoll skeleton, not a mesh-only fall animation.
+Serve this folder over HTTP (not file://). The game canvas is mounted inside <div id="game">.
+Assets: guy.glb, male2.glb, and building.glb (the newly supplied building model).
+The character and building palette buttons render previews from their actual GLB files.
+Editor: Move / Rotate / Scale tool buttons; click objects to select; edit properties on right.
+Play: WASD, Space, Y. Mobile: joystick, Jump, Attack.
+The walking motion is procedurally applied to available skeleton bones; the reference GIF is included.
+Zero-health characters are replaced by an articulated Rapier rigid-body ragdoll connected with spherical joints.
