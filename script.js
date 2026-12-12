@@ -560,7 +560,7 @@ gizmo.addEventListener('objectChange', () => {
     syncInputs();
 });
 
-scene.add(gizmo.getHelper());
+scene.add(gizmo);
 
 // ==========================================
 // OBJECT SELECTION
