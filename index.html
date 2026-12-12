@@ -5,12 +5,10 @@
 <title>Three.js + Rapier Game Maker</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  }
-}
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
 </script>
 </head>
 <body>
@@ -51,12 +49,4 @@
 <footer><span>WASD move · Space jump · Y attack</span><span>Three.js + Rapier physics</span></footer>
 </div>
 <script type="module" src="./script.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-<script>
-  eruda.init({
-    tool: ['console', 'network', 'elements', 'sources']
-  });
-
-  eruda.get('console').config.set('catchGlobalErr', true);
-</script>
 </body></html>
