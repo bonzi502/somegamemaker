@@ -43,7 +43,7 @@ const modelsReady = Promise.all(Object.entries(modelEntries).map(async ([k,url])
   catch (e) { console.warn('Could not load model', url, e); }
 }));
 
-for(const [k,url] of Object.entries({guy:'./assets/guy.glb',male2:'./assets/male2.glb',building:'./assets/building.glb'})){try{models[k]=await loader.loadAsync(url)}catch(e){console.warn('Could not load',url,e)}}
+// Model loading runs in the background through modelsReady; do not block editor startup.
 
 function renderModelPreview(kind,canvasId){
  const gltf=models[kind],canvas=document.getElementById(canvasId);if(!gltf||!canvas)return;
