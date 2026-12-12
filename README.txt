@@ -1,10 +1,5 @@
-GitHub Pages deployment
+Three.js + Rapier Game Maker
 
-1. Upload the CONTENTS of this folder to your GitHub Pages repository (index.html must be at the published root).
-2. Keep the assets folder next to index.html.
-3. In GitHub: Settings > Pages > deploy from your selected branch/folder.
-4. Open the published https URL, not the repository source-code page.
+Upload the contents of this ZIP to the root of your GitHub Pages site. Keep index.html, script.js, style.css, and the assets folder together. Open the published index.html page.
 
-The Three.js renderer initializes independently from Rapier. If Rapier's CDN is unavailable, the editor still renders and displays a physics-offline message. Play mode requires Rapier.
-The render canvas is mounted inside <div id="game">.
-The model palette previews use the supplied GLB assets, including assets/building.glb.
+The editor initializes without waiting for Rapier or the GLB models. Physics and model previews load asynchronously.

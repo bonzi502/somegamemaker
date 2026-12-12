@@ -16,25 +16,33 @@ let world,rapierReady=false,objects=[],selected=null,playing=false,player=null,p
 const loader=new GLTFLoader(), models={};
 const teamColors={blue:0x4d83ff,red:0xf04c58,green:0x46c77a,yellow:0xf0c84c};
 const $=s=>document.querySelector(s);
-function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
+function resize(){const w=Math.max(1,viewport.clientWidth),h=Math.max(1,viewport.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(viewport);resize();
-// Start drawing immediately, before the physics engine or GLB files finish loading.
-(function earlyRender(){renderer.render(scene,camera);requestAnimationFrame(earlyRender)})();
 // Rapier loads separately so a physics CDN problem cannot blank the Three.js editor.
 let RAPIER=null;
-try {
-  const rapierModule=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/+esm');
-  RAPIER=rapierModule.default||rapierModule;
-  await RAPIER.init();
-  world=new RAPIER.World({x:0,y:-9.81,z:0});
-  world.createCollider(RAPIER.ColliderDesc.cuboid(50,.1,50).setTranslation(0,-.1,0));
-  rapierReady=true;
-  console.info('Rapier physics initialized');
-} catch(err) {
-  console.error('Rapier unavailable; Three.js editor will still load.',err);
-  $('#status').textContent='EDITOR · PHYSICS OFFLINE';
-  $('#hint').textContent='3D editor loaded. Physics CDN unavailable; check connection and reload.';
-}
+(async()=>{
+  try {
+    const rapierModule = await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/+esm');
+    RAPIER = rapierModule.default || rapierModule;
+    await RAPIER.init();
+    world = new RAPIER.World({x:0,y:-9.81,z:0});
+    world.createCollider(RAPIER.ColliderDesc.cuboid(50,.1,50).setTranslation(0,-.1,0));
+    rapierReady = true;
+    console.info('Rapier physics initialized');
+    if (status) status.textContent = 'EDITOR';
+  } catch (err) {
+    console.error('Rapier unavailable; editor remains available.', err);
+    if (status) status.textContent = 'EDITOR · PHYSICS OFFLINE';
+    const hint = $('#hint');
+    if (hint) hint.textContent = 'Editor ready. Physics is offline; check the Rapier CDN connection to play.';
+  }
+})();
+const modelEntries = {guy:'./assets/guy.glb',male2:'./assets/male2.glb',building:'./assets/building.glb'};
+const modelsReady = Promise.all(Object.entries(modelEntries).map(async ([k,url]) => {
+  try { models[k] = await loader.loadAsync(url); }
+  catch (e) { console.warn('Could not load model', url, e); }
+}));
+
 for(const [k,url] of Object.entries({guy:'./assets/guy.glb',male2:'./assets/male2.glb',building:'./assets/building.glb'})){try{models[k]=await loader.loadAsync(url)}catch(e){console.warn('Could not load',url,e)}}
 
 function renderModelPreview(kind,canvasId){
@@ -45,7 +53,7 @@ function renderModelPreview(kind,canvasId){
  const model=gltf.scene.clone(true);const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());model.position.sub(center);sc.add(model);
  const cam=new THREE.PerspectiveCamera(35,canvas.width/canvas.height,.01,100);const max=Math.max(size.x,size.y,size.z,1);cam.position.set(max*1.8,max*1.2,max*2.1);cam.lookAt(0,0,0);mini.render(sc,cam);
 }
-for(const [kind,id] of [['guy','preview-guy'],['male2','preview-male2'],['building','preview-building']])renderModelPreview(kind,id);
+modelsReady.then(()=>{for(const [kind,id] of [['guy','preview-guy'],['male2','preview-male2'],['building','preview-building']])renderModelPreview(kind,id);});
 function makeBlock(kind){let geo=kind==='wedge'?new THREE.BufferGeometry():new THREE.BoxGeometry(1,1,1);if(kind==='wedge'){const v=[-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5,-.5,1,-.5,.5,1,-.5];geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex([0,2,1,0,3,2,0,1,5,0,5,4,1,2,5,2,3,4,2,4,5,3,0,4]);geo.computeVertexNormals()}const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x6b8cff}));mesh.castShadow=true;mesh.receiveShadow=true;return mesh}
 function tintModel(root,color){root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=o.material.clone();o.material.color?.set(color)}}})}
 function add(kind){let root;if(kind==='block'||kind==='wedge')root=makeBlock(kind);else if(models[kind]){root=models[kind].scene.clone(true);if(kind!=='building')tintModel(root,teamColors.blue);const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());const target=kind==='building'?5:2.1;const fit=target/Math.max(size.x,size.y,size.z,0.001);root.position.x-=center.x;root.position.z-=center.z;root.position.y-=box.min.y;root.scale.setScalar(fit)}else{root=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.8,4,8),new THREE.MeshStandardMaterial({color:teamColors.blue}));body.position.y=1;root.add(body)}
@@ -91,7 +99,7 @@ function moveChar(o,dir,dt){const moving=dir.lengthSq()>.01;if(moving){dir.norma
 function startGame(){if(!rapierReady){$('#hint').textContent='Physics is offline. Reload with an internet connection to play.';return;}if(!player){player=objects.find(o=>o.kind==='guy'||o.kind==='male2')||add('guy');player.mode='player';refreshList()}objects.forEach(o=>{if(o.kind==='guy'||o.kind==='male2')makePlayerBody(o)});playerBody=player.body;playing=true;$('#loseScreen').classList.remove('show');status.textContent='PLAYING';gizmo.detach();$('#hint').textContent='WASD / joystick · Space jump · Y / Attack hit nearby opponents';}
 function stopGame(){playing=false;status.textContent='EDITOR';$('#loseScreen').classList.remove('show');if(player&&player.body){world.removeRigidBody(player.body);player.body=null}playerBody=null;$('#hint').textContent='Select an object • drag to move • T move · R rotate · Shift+S scale';}
 $('#playBtn').onclick=startGame;$('#stopBtn').onclick=stopGame;$('#retryBtn').onclick=()=>{for(const o of objects){if(o.ragdoll){for(const p of Object.values(o.ragdoll.bodies))world.removeRigidBody(p.rb);scene.remove(o.ragdoll.g);o.ragdoll=null;o.root.visible=true;scene.add(o.root);o.dead=false;o.health=100}}stopGame();startGame()};
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);orbit.update();if(playing){attackCooldown=Math.max(0,attackCooldown-dt);const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));const right=new THREE.Vector3(forward.z,0,-forward.x);let dir=new THREE.Vector3();if(keys.w||keys.arrowup)dir.add(forward);if(keys.s||keys.arrowdown)dir.sub(forward);if(keys.d||keys.arrowright)dir.add(right);if(keys.a||keys.arrowleft)dir.sub(right);dir.x+=joystick.x;dir.z+=joystick.z;if(player&&!player.dead){const vel=playerBody.linvel();if(dir.lengthSq()>.01){dir.normalize();playerBody.setLinvel({x:dir.x*player.speed,y:vel.y,z:dir.z*player.speed},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);player.root.rotation.y=Math.atan2(dir.x,dir.z);animateWalk(player,dt,true)}else{playerBody.setLinvel({x:0,y:vel.y,z:0},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);animateWalk(player,dt,false)}}for(const o of objects){if(o===player||o.dead||!['guy','male2'].includes(o.kind))continue;let d=new THREE.Vector3();if(o.behavior==='wander'){o.walkT+=dt;if(!o.wanderTarget||o.root.position.distanceTo(o.wanderTarget)<.6)o.wanderTarget=new THREE.Vector3((Math.random()-.5)*18,0,(Math.random()-.5)*18);d.copy(o.wanderTarget).sub(o.root.position)}else if(o.behavior==='follow'&&player)d.copy(player.root.position).sub(o.root.position);else if(o.behavior==='chase'&&player&&o.team!==player.team)d.copy(player.root.position).sub(o.root.position);if(d.length()>1.2){d.normalize();o.body.setLinvel({x:d.x*o.speed,y:o.body.linvel().y,z:d.z*o.speed},true);o.root.rotation.y=Math.atan2(d.x,d.z);animateWalk(o,dt,true)}else{o.body.setLinvel({x:0,y:o.body.linvel().y,z:0},true);animateWalk(o,dt,false)}}if(rapierReady)world.step();for(const o of objects){if(o.body&&o!==player){const t=o.body.translation();o.root.position.set(t.x,t.y-1,t.z)}}updateRagdolls()}renderer.render(scene,camera);
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);orbit.update();if(playing){attackCooldown=Math.max(0,attackCooldown-dt);const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));const right=new THREE.Vector3(forward.z,0,-forward.x);let dir=new THREE.Vector3();if(keys.w||keys.arrowup)dir.add(forward);if(keys.s||keys.arrowdown)dir.sub(forward);if(keys.d||keys.arrowright)dir.add(right);if(keys.a||keys.arrowleft)dir.sub(right);dir.x+=joystick.x;dir.z+=joystick.z;if(player&&!player.dead&&playerBody){const vel=playerBody.linvel();if(dir.lengthSq()>.01){dir.normalize();playerBody.setLinvel({x:dir.x*player.speed,y:vel.y,z:dir.z*player.speed},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);player.root.rotation.y=Math.atan2(dir.x,dir.z);animateWalk(player,dt,true)}else{playerBody.setLinvel({x:0,y:vel.y,z:0},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);animateWalk(player,dt,false)}}for(const o of objects){if(o===player||o.dead||!['guy','male2'].includes(o.kind))continue;let d=new THREE.Vector3();if(o.behavior==='wander'){o.walkT+=dt;if(!o.wanderTarget||o.root.position.distanceTo(o.wanderTarget)<.6)o.wanderTarget=new THREE.Vector3((Math.random()-.5)*18,0,(Math.random()-.5)*18);d.copy(o.wanderTarget).sub(o.root.position)}else if(o.behavior==='follow'&&player)d.copy(player.root.position).sub(o.root.position);else if(o.behavior==='chase'&&player&&o.team!==player.team)d.copy(player.root.position).sub(o.root.position);if(d.length()>1.2&&o.body){d.normalize();o.body.setLinvel({x:d.x*o.speed,y:o.body.linvel().y,z:d.z*o.speed},true);o.root.rotation.y=Math.atan2(d.x,d.z);animateWalk(o,dt,true)}else if(o.body){o.body.setLinvel({x:0,y:o.body.linvel().y,z:0},true);animateWalk(o,dt,false)}}if(rapierReady&&world)world.step();for(const o of objects){if(o.body&&o!==player){const t=o.body.translation();o.root.position.set(t.x,t.y-1,t.z)}}updateRagdolls()}renderer.render(scene,camera);
 frame();
 
 window.addEventListener('error', e => {
