@@ -3,6 +3,18 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
+// Install diagnostics immediately so initialization errors are visible in the editor.
+window.addEventListener('error', e => {
+  console.error(e.error || e.message);
+  const h=document.querySelector('#hint');
+  if(h) h.textContent='Editor error: '+(e.message||'unknown error');
+});
+window.addEventListener('unhandledrejection', e => {
+  console.error(e.reason);
+  const h=document.querySelector('#hint');
+  if(h) h.textContent='A resource failed to load. Check CDN access and asset paths.';
+});
+
 const viewport=document.querySelector('#game'), status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa8bb);
 scene.fog=new THREE.Fog(0x9aa8bb,35,100);
@@ -18,6 +30,8 @@ const teamColors={blue:0x4d83ff,red:0xf04c58,green:0x46c77a,yellow:0xf0c84c};
 const $=s=>document.querySelector(s);
 function resize(){const w=Math.max(1,viewport.clientWidth),h=Math.max(1,viewport.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(viewport);resize();
+// Keep the viewport rendering even if a later editor control fails to initialize.
+(function renderViewport(){requestAnimationFrame(renderViewport);orbit.update();renderer.render(scene,camera)})();
 // Rapier loads separately so a physics CDN problem cannot blank the Three.js editor.
 let RAPIER=null;
 (async()=>{
@@ -99,16 +113,6 @@ function moveChar(o,dir,dt){const moving=dir.lengthSq()>.01;if(moving){dir.norma
 function startGame(){if(!rapierReady){$('#hint').textContent='Physics is offline. Reload with an internet connection to play.';return;}if(!player){player=objects.find(o=>o.kind==='guy'||o.kind==='male2')||add('guy');player.mode='player';refreshList()}objects.forEach(o=>{if(o.kind==='guy'||o.kind==='male2')makePlayerBody(o)});playerBody=player.body;playing=true;$('#loseScreen').classList.remove('show');status.textContent='PLAYING';gizmo.detach();$('#hint').textContent='WASD / joystick · Space jump · Y / Attack hit nearby opponents';}
 function stopGame(){playing=false;status.textContent='EDITOR';$('#loseScreen').classList.remove('show');if(player&&player.body){world.removeRigidBody(player.body);player.body=null}playerBody=null;$('#hint').textContent='Select an object • drag to move • T move · R rotate · Shift+S scale';}
 $('#playBtn').onclick=startGame;$('#stopBtn').onclick=stopGame;$('#retryBtn').onclick=()=>{for(const o of objects){if(o.ragdoll){for(const p of Object.values(o.ragdoll.bodies))world.removeRigidBody(p.rb);scene.remove(o.ragdoll.g);o.ragdoll=null;o.root.visible=true;scene.add(o.root);o.dead=false;o.health=100}}stopGame();startGame()};
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);orbit.update();if(playing){attackCooldown=Math.max(0,attackCooldown-dt);const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));const right=new THREE.Vector3(forward.z,0,-forward.x);let dir=new THREE.Vector3();if(keys.w||keys.arrowup)dir.add(forward);if(keys.s||keys.arrowdown)dir.sub(forward);if(keys.d||keys.arrowright)dir.add(right);if(keys.a||keys.arrowleft)dir.sub(right);dir.x+=joystick.x;dir.z+=joystick.z;if(player&&!player.dead&&playerBody){const vel=playerBody.linvel();if(dir.lengthSq()>.01){dir.normalize();playerBody.setLinvel({x:dir.x*player.speed,y:vel.y,z:dir.z*player.speed},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);player.root.rotation.y=Math.atan2(dir.x,dir.z);animateWalk(player,dt,true)}else{playerBody.setLinvel({x:0,y:vel.y,z:0},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);animateWalk(player,dt,false)}}for(const o of objects){if(o===player||o.dead||!['guy','male2'].includes(o.kind))continue;let d=new THREE.Vector3();if(o.behavior==='wander'){o.walkT+=dt;if(!o.wanderTarget||o.root.position.distanceTo(o.wanderTarget)<.6)o.wanderTarget=new THREE.Vector3((Math.random()-.5)*18,0,(Math.random()-.5)*18);d.copy(o.wanderTarget).sub(o.root.position)}else if(o.behavior==='follow'&&player)d.copy(player.root.position).sub(o.root.position);else if(o.behavior==='chase'&&player&&o.team!==player.team)d.copy(player.root.position).sub(o.root.position);if(d.length()>1.2&&o.body){d.normalize();o.body.setLinvel({x:d.x*o.speed,y:o.body.linvel().y,z:d.z*o.speed},true);o.root.rotation.y=Math.atan2(d.x,d.z);animateWalk(o,dt,true)}else if(o.body){o.body.setLinvel({x:0,y:o.body.linvel().y,z:0},true);animateWalk(o,dt,false)}}if(rapierReady&&world)world.step();for(const o of objects){if(o.body&&o!==player){const t=o.body.translation();o.root.position.set(t.x,t.y-1,t.z)}}updateRagdolls()}renderer.render(scene,camera);
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);orbit.update();if(playing){attackCooldown=Math.max(0,attackCooldown-dt);const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));const right=new THREE.Vector3(forward.z,0,-forward.x);let dir=new THREE.Vector3();if(keys.w||keys.arrowup)dir.add(forward);if(keys.s||keys.arrowdown)dir.sub(forward);if(keys.d||keys.arrowright)dir.add(right);if(keys.a||keys.arrowleft)dir.sub(right);dir.x+=joystick.x;dir.z+=joystick.z;if(player&&!player.dead&&playerBody){const vel=playerBody.linvel();if(dir.lengthSq()>.01){dir.normalize();playerBody.setLinvel({x:dir.x*player.speed,y:vel.y,z:dir.z*player.speed},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);player.root.rotation.y=Math.atan2(dir.x,dir.z);animateWalk(player,dt,true)}else{playerBody.setLinvel({x:0,y:vel.y,z:0},true);player.root.position.set(playerBody.translation().x,playerBody.translation().y-1,playerBody.translation().z);animateWalk(player,dt,false)}}for(const o of objects){if(o===player||o.dead||!['guy','male2'].includes(o.kind))continue;let d=new THREE.Vector3();if(o.behavior==='wander'){o.walkT+=dt;if(!o.wanderTarget||o.root.position.distanceTo(o.wanderTarget)<.6)o.wanderTarget=new THREE.Vector3((Math.random()-.5)*18,0,(Math.random()-.5)*18);d.copy(o.wanderTarget).sub(o.root.position)}else if(o.behavior==='follow'&&player)d.copy(player.root.position).sub(o.root.position);else if(o.behavior==='chase'&&player&&o.team!==player.team)d.copy(player.root.position).sub(o.root.position);if(d.length()>1.2&&o.body){d.normalize();o.body.setLinvel({x:d.x*o.speed,y:o.body.linvel().y,z:d.z*o.speed},true);o.root.rotation.y=Math.atan2(d.x,d.z);animateWalk(o,dt,true)}else if(o.body){o.body.setLinvel({x:0,y:o.body.linvel().y,z:0},true);animateWalk(o,dt,false)}}if(rapierReady&&world)world.step();for(const o of objects){if(o.body&&o!==player){const t=o.body.translation();o.root.position.set(t.x,t.y-1,t.z)}}updateRagdolls()}
 frame();
 
-window.addEventListener('error', e => {
-  console.error(e.error || e.message);
-  const h=document.querySelector('#hint');
-  if(h) h.textContent='JavaScript error: '+(e.message||'unknown error')+' (open browser console for details)';
-});
-window.addEventListener('unhandledrejection', e => {
-  console.error(e.reason);
-  const h=document.querySelector('#hint');
-  if(h) h.textContent='A resource failed to load. Check CDN access and asset paths.';
-});
